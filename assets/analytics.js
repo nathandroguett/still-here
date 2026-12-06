@@ -17,6 +17,34 @@ function scrub(obj) {
   for (var k in obj) { if (typeof obj[k] === "string") obj[k] = clean(obj[k]); }
 }
 
+
+// Where did this visit come from? The stillhere.au front door forwards to /home/,
+// which hides the real referrer, so it is saved first (sh_ref). In-app browsers
+// (Facebook, Instagram, TikTok) often send no referrer, so their app is detected too.
+var SRC = (function () {
+  var ref = "", app = "", ua = navigator.userAgent || "", q = location.search || "";
+  try { ref = sessionStorage.getItem("sh_ref") || ""; sessionStorage.removeItem("sh_ref"); } catch (e) {}
+  if (/stillhere\.au/i.test(ref)) ref = "";
+  if (/Instagram/i.test(ua) || /[?&]igshid=/.test(q)) app = "instagram";
+  else if (/FBAN|FBAV|FB_IAB|FBIOS/i.test(ua) || /[?&]fbclid=/.test(q)) app = "facebook";
+  else if (/musical_ly|BytedanceWebview|TikTok/i.test(ua) || /[?&]ttclid=/.test(q)) app = "tiktok";
+  return { ref: ref, app: app };
+})();
+function fixSource(p) {
+  if (!p) return;
+  var r = p.$referrer || "";
+  var self = r === "" || r === "$direct" || /^https?:\/\/(www\.)?stillhere\.au\/?(\?.*)?$/i.test(r);
+  if (SRC.app) p.app = SRC.app;
+  if (!self) return;
+  if (SRC.ref) {
+    p.$referrer = clean(SRC.ref);
+    try { p.$referring_domain = new URL(SRC.ref).hostname; } catch (e) {}
+  } else if (SRC.app) {
+    p.$referrer = "https://" + SRC.app + ".com/";
+    p.$referring_domain = SRC.app + ".com";
+  }
+}
+
 if (/(^|\.)stillhere\.au$/.test(location.hostname)) {
   posthog.init("phc_oJKwAAgFgwUHzewX8pcBRj7JP7YFFrEcCK2ACUUn3oyw", {
     api_host: "https://eu.i.posthog.com",
@@ -33,6 +61,7 @@ if (/(^|\.)stillhere\.au$/.test(location.hostname)) {
     advanced_disable_toolbar_metrics: true,
     before_send: function (e) {
       if (!e) return e;
+      if (e.event === "$pageview") fixSource(e.properties);
       scrub(e.properties); scrub(e.$set); scrub(e.$set_once);
       if (e.properties) { scrub(e.properties.$set); scrub(e.properties.$set_once); e.properties.site = "stillhere"; }
       return e;

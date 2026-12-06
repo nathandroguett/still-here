@@ -18,7 +18,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://stillhere.au/home/">
 <meta http-equiv="refresh" content="0; url=/home/">
-<script>location.replace('/home/'+location.search+location.hash);</script>
+<script>try{if(document.referrer)sessionStorage.setItem('sh_ref',document.referrer)}catch(e){}location.replace('/home/'+location.search+location.hash);</script>
 <style>html,body{margin:0;background:#0d1017;color:#eef0f4;font-family:Georgia,serif}a{color:#ff8a1f}p{padding:2rem}</style>
 </head>
 <body><p>Taking you to <a href="/home/">Still Here</a>...</p></body>
