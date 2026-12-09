@@ -20,7 +20,7 @@ function scrub(obj) {
 
 // Where did this visit come from? The stillhere.au front door forwards to /home/,
 // which hides the real referrer, so it is saved first (sh_ref). In-app browsers
-// (Facebook, Instagram, TikTok) often send no referrer, so their app is detected too.
+// (Facebook, Instagram, TikTok, X) often send no referrer, so their app is detected too.
 var SRC = (function () {
   var ref = "", app = "", ua = navigator.userAgent || "", q = location.search || "";
   try { ref = sessionStorage.getItem("sh_ref") || ""; sessionStorage.removeItem("sh_ref"); } catch (e) {}
@@ -28,17 +28,21 @@ var SRC = (function () {
   if (/Instagram/i.test(ua) || /[?&]igshid=/.test(q)) app = "instagram";
   else if (/FBAN|FBAV|FB_IAB|FBIOS/i.test(ua) || /[?&]fbclid=/.test(q)) app = "facebook";
   else if (/musical_ly|BytedanceWebview|TikTok/i.test(ua) || /[?&]ttclid=/.test(q)) app = "tiktok";
+  else if (/Twitter/i.test(ua) || /[?&]twclid=/.test(q)) app = "x";
   return { ref: ref, app: app };
 })();
+function isX(u) { return /^https?:\/\/(www\.|mobile\.)?(t\.co|x\.com|twitter\.com)(\/|$)/i.test(u || ""); }
 function fixSource(p) {
   if (!p) return;
   var r = p.$referrer || "";
+  if (isX(r)) { p.$referring_domain = "x.com"; p.app = "x"; }
   var self = r === "" || r === "$direct" || /^https?:\/\/(www\.)?stillhere\.au\/?(\?.*)?$/i.test(r);
   if (SRC.app) p.app = SRC.app;
   if (!self) return;
   if (SRC.ref) {
     p.$referrer = clean(SRC.ref);
     try { p.$referring_domain = new URL(SRC.ref).hostname; } catch (e) {}
+    if (isX(SRC.ref)) { p.$referring_domain = "x.com"; p.app = "x"; }
   } else if (SRC.app) {
     p.$referrer = "https://" + SRC.app + ".com/";
     p.$referring_domain = SRC.app + ".com";
